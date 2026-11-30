@@ -1,0 +1,53 @@
+# Compila el APK de m-pago en GitHub Actions (no hace falta Android SDK en tu computadora).
+# Se dispara solo cuando cambia la app (www/), la configuración o este workflow,
+# y también se puede lanzar a mano desde la pestaña Actions del repositorio.
+# El APK queda como artefacto "m-pago-apk" (app-debug.apk, firmado con la llave
+# de depuración: se instala activando "orígenes desconocidos" en el teléfono).
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'www/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Generar plataforma Android
+        run: npx cap add android
+
+      - name: Sincronizar la app
+        run: npx cap sync android
+
+      - name: Compilar APK de depuración
+        run: cd android && ./gradlew assembleDebug
+
+      - name: Subir APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: m-pago-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
