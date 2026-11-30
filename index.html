@@ -250,7 +250,6 @@ input:focus,select:focus{outline:2px solid var(--brand-strong);border-color:tran
 @keyframes spin{to{transform:rotate(360deg)}}
 .center{text-align:center}
 .hidden{display:none!important}
-
 /* ---------- MARCO DE TELÉFONO EN COMPUTADORA (versión web, a petición de Anto 16 nov) ----------
    En computadora la app se ve como teléfono (columna de 430px centrada, con marco y
    navegación inferior como en el celular). En teléfono no cambia nada: sigue a ancho completo. */
@@ -520,12 +519,20 @@ input:focus,select:focus{outline:2px solid var(--brand-strong);border-color:tran
           </div>
           <div id="perfilAcerca" style="display:none">
             <button class="btn btn-ghost btn-sm" type="button" onclick="irPerfilSeccion('menu')" style="width:auto;margin-bottom:12px">‹ Volver</button>
-            <div class="card" style="padding:18px">
+            <div class="card" style="padding:18px;margin-bottom:14px">
               <h3 style="font-size:16px;margin-bottom:4px">Acerca de m-pago</h3>
-              <p class="small" style="margin:0 0 8px">Versión 1.0 · Entrega final, diciembre de 2026.</p>
+              <p class="small" style="margin:0 0 8px">Versión 1.0 · Entrega final, 30 de noviembre de 2026.</p>
               <p class="small" style="margin:0 0 8px">m-pago cobra por transferencia, NFC y QR.</p>
               <p class="small" style="margin:0 0 8px">Modo prueba: los cobros son simulados, no se mueve dinero real.</p>
               <p class="small" style="margin:0">Tus datos, tu inventario y tu historial se guardan en este teléfono.</p>
+            </div>
+            <div class="card" style="padding:18px">
+              <h3 style="font-size:16px;margin-bottom:4px">Descargar la app</h3>
+              <p class="small" style="margin:0 0 12px">Lleva m-pago a cualquier teléfono o computadora: se descarga el archivo de la app y se abre sin necesidad de internet. Tus datos se guardan en ese teléfono.</p>
+              <button class="btn btn-brand" type="button" onclick="descargarApp()">Descargar m-pago</button>
+              <div class="small" id="msgDescarga" role="status" style="display:none;margin-top:10px;font-weight:800"></div>
+              <p class="small" style="margin:14px 0 4px"><b>O instálala en tu teléfono:</b></p>
+              <p class="small" style="margin:0">En Chrome, toca el menú ⋮ y elige “Agregar a pantalla principal”. Queda como una app en tu inicio.</p>
             </div>
           </div>
           <div id="perfilApariencia" style="display:none">
@@ -1366,6 +1373,21 @@ function perfilValor(f){
   return v;
 }
 function irPerfilSeccion(s){ perfilSeccion = s; renderPerfil(); window.scrollTo(0,0); }
+/* Descargar la app: guarda este mismo archivo para abrirlo en otro teléfono o computadora */
+function descargarApp(){
+  var m = $('msgDescarga');
+  function aviso(t, color){ if(m){ m.textContent = t; m.style.color = color; m.style.display = 'block'; } }
+  try{
+    var html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    var blob = new Blob([html], {type:'text/html;charset=utf-8'});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = 'm-pago.html';
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ try{ URL.revokeObjectURL(url); }catch(e){} if(a.parentNode) a.parentNode.removeChild(a); }, 800);
+    aviso('Descarga iniciada: busca el archivo m-pago.html en tus descargas.', '#2b8a3e');
+  }catch(e){ aviso('No se pudo descargar en este navegador. Prueba desde Chrome.', 'var(--danger)'); }
+}
 function renderPerfil(){
   if(!state.user) return;
   var menu = $('perfilMenu'), datos = $('perfilDatos'), nego = $('perfilNegocio'), segu = $('perfilSeguridad'),
