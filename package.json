@@ -1,0 +1,1 @@
+{"dependencies":{"@capacitor/android":"^8.0.0","@capacitor/cli":"^8.0.0","@capacitor/core":"^8.0.0"},"description":"m-pago: app de cobro para comerciantes y clientes (transferencia, NFC y QR)","name":"m-pago","private":true,"scripts":{"build-apk":"npx cap sync android && cd android && ./gradlew assembleDebug","sync":"npx cap sync android"},"version":"1.1.0"}
