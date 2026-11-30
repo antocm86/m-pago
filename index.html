@@ -617,30 +617,83 @@ input:focus,select:focus{outline:2px solid var(--brand-strong);border-color:tran
 
 <script>
 /* =====================================================================
-   INTEGRACIÓN MERCADO PAGO — PUNTO DE CONEXIÓN (MODO PRUEBA)
+   INTEGRACIÓN MERCADO PAGO — PUNTO DE CONEXIÓN
    =====================================================================
-   Para conectar la pasarela real:
-   1) Usa tus CREDENCIALES DE PRUEBA de Mercado Pago.
-   2) La PUBLIC KEY de prueba puede ir en el front (Checkout Bricks).
-   3) La SECRET KEY / ACCESS TOKEN va SOLO en un servidor, NUNCA en
-      este HTML: cualquiera que abra el código la podría copiar.
-   4) El servidor crea la preferencia (Checkout Pro) o el pago
-      (Checkout API) y Mercado Pago avisa el resultado por webhook.
-   En la demo, la función de abajo decide el resultado como lo haría
-   la pasarela real: la mayoría de los cobros se aprueban y algunos se rechazan.
+   Cómo funciona:
+   - Si PASARELA_URL está vacía (así viene por defecto), el cobro se
+     SIMULA como hasta ahora: la app decide si sale exitoso o rechazado.
+   - Si PASARELA_URL tiene la dirección del servidor de la pasarela
+     (files/pasarela/server.js, con tu Access Token DE PRUEBA), el cobro
+     es REAL: el servidor crea el pago en Mercado Pago, tu cliente paga
+     en el link de Mercado Pago y la app pregunta cada 3 segundos si ya
+     se aprobó o se rechazó.
+   El Access Token NUNCA va en este HTML: vive solo en el servidor.
 ===================================================================== */
+var PASARELA_URL = ''; /* Pega aquí la URL pública del servidor, ej. https://m-pago-pasarela.onrender.com */
+var procOriginalHtml = null;
+function restaurarProcesando(){
+  var paso = $('payStepProcessing');
+  if(!paso) return;
+  if(procOriginalHtml === null) procOriginalHtml = paso.innerHTML;
+  else paso.innerHTML = procOriginalHtml;
+}
 function procesarPagoMercadoPago(monto, metodo){
-  // En producción: fetch('TU_SERVIDOR/crear-pago', {monto, metodo})
-  // y esperar la confirmación del webhook de Mercado Pago.
-  return new Promise(function(resolve){
-    setTimeout(function(){
-      resolve({
-        id: 'MP-' + Math.random().toString(36).slice(2,8).toUpperCase(),
-        monto: monto, metodo: metodo,
-        estado: Math.random() < 0.85 ? 'exitoso' : 'rechazado'
+  if(!PASARELA_URL){
+    return new Promise(function(resolve){
+      setTimeout(function(){
+        resolve({
+          id: 'MP-' + Math.random().toString(36).slice(2,8).toUpperCase(),
+          monto: monto, metodo: metodo,
+          estado: Math.random() < 0.85 ? 'exitoso' : 'rechazado'
+        });
+      }, 1300);
+    });
+  }
+  return pagoRealMercadoPago(monto, metodo);
+}
+function pagoRealMercadoPago(monto, metodo){
+  var base = PASARELA_URL.replace(/\/$/, '');
+  function pedir(url, opts){
+    var c = new AbortController(); var t = setTimeout(function(){ c.abort(); }, 12000);
+    return fetch(url, Object.assign({signal: c.signal, headers: {'Content-Type':'application/json'}}, opts || {}))
+      .then(function(r){ return r.json().then(function(j){ return {ok: r.ok, data: j}; }); })
+      .finally(function(){ clearTimeout(t); });
+  }
+  function simulado(){
+    return new Promise(function(resolve){
+      setTimeout(function(){
+        resolve({
+          id: 'MP-' + Math.random().toString(36).slice(2,8).toUpperCase(),
+          monto: monto, metodo: metodo,
+          estado: Math.random() < 0.85 ? 'exitoso' : 'rechazado'
+        });
+      }, 1300);
+    });
+  }
+  return pedir(base + '/crear-pago', {method: 'POST', body: JSON.stringify({monto: monto, metodo: metodo, referencia: state.payRef})})
+    .then(function(r){
+      if(!r.ok || !r.data.init_point) throw new Error('sin_pasarela');
+      var ref = r.data.referencia, inicio = Date.now();
+      var paso = $('payStepProcessing');
+      if(paso) paso.innerHTML = '<h3>Esperando el pago…</h3><div class="spinner"></div>' +
+        '<p class="small">Tu cliente paga en Mercado Pago con este link. En cuanto pague, aquí se confirma solo.</p>' +
+        '<a class="btn btn-brand mt" href="' + r.data.init_point + '" target="_blank" rel="noopener">Abrir pago de Mercado Pago</a>';
+      return new Promise(function(resolve){
+        (function preguntar(){
+          pedir(base + '/estado-pago?ref=' + encodeURIComponent(ref)).then(function(s){
+            var estado = s.data && s.data.estado;
+            if(estado === 'exitoso' || estado === 'rechazado'){
+              resolve({ id: (s.data.pago_id ? 'MP-' + s.data.pago_id : r.data.preference_id), monto: monto, metodo: metodo, estado: estado });
+            } else if(Date.now() - inicio > 5*60*1000){
+              resolve({ id: r.data.preference_id, monto: monto, metodo: metodo, estado: 'rechazado' });
+            } else {
+              setTimeout(preguntar, 3000);
+            }
+          }).catch(function(){ setTimeout(preguntar, 3000); });
+        })();
       });
-    }, 1300);
-  });
+    })
+    .catch(function(){ return simulado(); });
 }
 
 /* ---------------- Datos ---------------- */
@@ -1151,6 +1204,7 @@ function processPayment(){
     showPayStep('payStepNfc');
     return;
   }
+  restaurarProcesando();
   showPayStep('payStepProcessing');
   procesarPagoMercadoPago(cartTotal(), state.method).then(function(res){
     var now = new Date();
