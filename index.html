@@ -521,7 +521,7 @@ input:focus,select:focus{outline:2px solid var(--brand-strong);border-color:tran
             <button class="btn btn-ghost btn-sm" type="button" onclick="irPerfilSeccion('menu')" style="width:auto;margin-bottom:12px">‹ Volver</button>
             <div class="card" style="padding:18px;margin-bottom:14px">
               <h3 style="font-size:16px;margin-bottom:4px">Acerca de m-pago</h3>
-              <p class="small" style="margin:0 0 8px">Versión 1.0 · Entrega final, 30 de noviembre de 2026.</p>
+              <p class="small" style="margin:0 0 8px">Versión 1.1 · Entrega final, 30 de noviembre de 2026.</p>
               <p class="small" style="margin:0 0 8px">m-pago cobra por transferencia, NFC y QR.</p>
               <p class="small" style="margin:0 0 8px">Modo prueba: los cobros son simulados, no se mueve dinero real.</p>
               <p class="small" style="margin:0">Tus datos, tu inventario y tu historial se guardan en este teléfono.</p>
@@ -1266,8 +1266,13 @@ function renderHistory(){
     var byStatus = state.filter==='all' || (state.filter==='ok' && tx.status==='exitoso') || (state.filter==='bad' && tx.status==='rechazado');
     return byStatus && txInPeriod(tx, state.period, nowMs);
   });
+  var vacio = state.filter==='bad'
+    ? 'Aún no hay pagos rechazados.<br>Cuando un cobro no se autorice, aparecerá aquí.'
+    : state.filter==='ok'
+    ? 'Aún no hay pagos exitosos.<br>Haz un cobro desde <b>Inventario</b> o la pestaña <b>Calculadora</b> y aquí aparecerá.'
+    : 'Todavía no hay pagos en esta vista.<br>Haz un cobro desde <b>Inventario</b> o la pestaña <b>Calculadora</b> y aquí aparecerá como exitoso o rechazado.';
   $('txList').innerHTML = list.length ? list.map(txHtml).join('') :
-    '<div class="empty">Todavía no hay pagos en esta vista.<br>Haz un cobro desde <b>Inventario</b> o la pestaña <b>Calculadora</b> y aquí aparecerá como exitoso o rechazado.</div>';
+    '<div class="empty">' + vacio + '</div>';
 }
 function setFilter(f, el){
   state.filter = f;
