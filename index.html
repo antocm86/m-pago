@@ -585,13 +585,7 @@ input:focus,select:focus{outline:2px solid var(--brand-strong);border-color:tran
         <button data-method="nfc" onclick="setMethod('nfc')">NFC</button>
       </div>
       <div class="method-detail" id="methodDetail"></div>
-      <label>Resultado de la demo</label>
-      <div class="seg" id="resultSeg">
-        <button data-result="ok" class="active" onclick="setResult('ok')">Exitoso</button>
-        <button data-result="bad" onclick="setResult('bad')">Rechazado</button>
-      </div>
-      <p class="small">En producción este resultado lo define Mercado Pago; aquí lo eliges para demostrar ambos casos a tu profesor.</p>
-      <button class="btn btn-brand mt" onclick="processPayment()">Simular cobro con Mercado Pago</button>
+      <button class="btn btn-brand mt" onclick="processPayment()">Cobrar</button>
       <button class="btn btn-ghost mt" onclick="closePayment()">Cancelar</button>
     </div>
     <!-- Paso: acercar tarjeta (NFC, simulación) -->
@@ -606,7 +600,7 @@ input:focus,select:focus{outline:2px solid var(--brand-strong);border-color:tran
     <!-- Paso: procesando -->
     <div id="payStepProcessing" class="hidden center">
       <h3>Procesando pago…</h3><div class="spinner"></div>
-      <p class="small">Conectando con Mercado Pago (modo prueba). No cierres esta pantalla.</p>
+      <p class="small">Procesando tu cobro… No cierres esta pantalla.</p>
     </div>
     <!-- Paso: resultado -->
     <div id="payStepResult" class="hidden center">
@@ -632,9 +626,10 @@ input:focus,select:focus{outline:2px solid var(--brand-strong);border-color:tran
       este HTML: cualquiera que abra el código la podría copiar.
    4) El servidor crea la preferencia (Checkout Pro) o el pago
       (Checkout API) y Mercado Pago avisa el resultado por webhook.
-   Por ahora la función de abajo SIMULA esa respuesta para la demo.
+   En la demo, la función de abajo decide el resultado como lo haría
+   la pasarela real: la mayoría de los cobros se aprueban y algunos se rechazan.
 ===================================================================== */
-function procesarPagoMercadoPago(monto, metodo, resultadoDemo){
+function procesarPagoMercadoPago(monto, metodo){
   // En producción: fetch('TU_SERVIDOR/crear-pago', {monto, metodo})
   // y esperar la confirmación del webhook de Mercado Pago.
   return new Promise(function(resolve){
@@ -642,7 +637,7 @@ function procesarPagoMercadoPago(monto, metodo, resultadoDemo){
       resolve({
         id: 'MP-' + Math.random().toString(36).slice(2,8).toUpperCase(),
         monto: monto, metodo: metodo,
-        estado: resultadoDemo === 'ok' ? 'exitoso' : 'rechazado'
+        estado: Math.random() < 0.85 ? 'exitoso' : 'rechazado'
       });
     }, 1300);
   });
@@ -1103,7 +1098,7 @@ function openPayment(){
   $('confirmAmt').textContent = money(cartTotal());
   state.payRef = 'MPAGO-' + Math.floor(1000+Math.random()*9000);
   state.nfcTapDone = false;
-  showPayStep('payStepConfirm'); setMethod(state.method||'qr'); setResult('ok');
+  showPayStep('payStepConfirm'); setMethod(state.method||'qr');
   $('payOverlay').classList.add('open');
 }
 function closePayment(){ $('payOverlay').classList.remove('open'); }
@@ -1138,13 +1133,9 @@ function qrSvg(){
   return '<svg viewBox="0 0 12 12" fill="#17302E"><rect width="12" height="12" fill="#fff"/>' + cells +
     '<rect x="0" y="0" width="3" height="3" fill="none" stroke="#17302E"/><rect x="9" y="0" width="3" height="3" fill="none" stroke="#17302E"/><rect x="0" y="9" width="3" height="3" fill="none" stroke="#17302E"/></svg>';
 }
-function setResult(r){
-  state.result = r;
-  document.querySelectorAll('#resultSeg button').forEach(function(b){ b.classList.toggle('active', b.dataset.result===r); });
-}
 function retryPayment(){
-  // El reintento conserva el resultado elegido (Exitoso/Rechazado):
-  // el usuario puede cambiarlo en la pantalla de confirmación antes de volver a cobrar.
+  // El reintento es un intento nuevo: al volver a cobrar, la app decide otra vez
+  // si el pago se aprueba o se rechaza. El usuario puede cambiar el método antes.
   state.nfcTapDone = false;
   showPayStep('payStepConfirm');
 }
@@ -1161,7 +1152,7 @@ function processPayment(){
     return;
   }
   showPayStep('payStepProcessing');
-  procesarPagoMercadoPago(cartTotal(), state.method, state.result).then(function(res){
+  procesarPagoMercadoPago(cartTotal(), state.method).then(function(res){
     var now = new Date();
     var tx = { id:res.id, amount:res.monto, method:res.metodo, status:res.estado, ts: now.getTime(),
       ref: res.metodo==='transfer' ? state.payRef : null,
@@ -1177,7 +1168,7 @@ function processPayment(){
     $('resultTitle').textContent = ok ? '¡Pago exitoso!' : 'Pago rechazado';
     $('resultText').textContent = ok
       ? 'El cobro quedó registrado en tu historial. Tu cliente ya puede irse tranquilo.'
-      : 'Mercado Pago no autorizó el cobro. No se hizo ningún cargo; puedes intentarlo con otro método.';
+      : 'El cobro no fue autorizado. No se hizo ningún cargo; puedes intentarlo con otro método.';
     $('resultSummary').innerHTML = 'Folio: <b>'+tx.id+'</b><br>Monto: <b>'+money(tx.amount)+'</b><br>Método: <b>'+methodName(tx.method)+'</b><br>Fecha: <b>'+tx.when+'</b>' + (tx.method==='transfer' && tx.ref ? '<br>Referencia: <b>'+tx.ref+'</b>' : '');
     $('retryBtn').classList.toggle('hidden', ok);
     if(ok) clearCart();
